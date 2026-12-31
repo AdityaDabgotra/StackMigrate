@@ -37,6 +37,8 @@ from typing import Any, Callable
 from fastapi import Depends, FastAPI, HTTPException, Request
 from langgraph.types import Command
 
+from app.adapters.registry import SOURCE_ADAPTERS
+from app.adapters.target_registry import TARGET_SYNTHESIS_ADAPTERS, TARGET_TEST_ADAPTERS
 from app.api.auth import make_api_key_dependency
 from app.api.schemas import (
     ApproveResponse,
@@ -169,6 +171,13 @@ def create_app(
     # One lock per run: a double-clicked approve must not resume (and publish) twice.
     # In-process only — with several API replicas, serialize on the run in the DB instead (Step 10).
     app.state.run_locks = {}
+
+    @app.get("/stacks", dependencies=auth)
+    async def stacks() -> dict[str, list[str]]:
+        return {
+            "sources": sorted(SOURCE_ADAPTERS),
+            "targets": sorted(TARGET_SYNTHESIS_ADAPTERS.keys() & TARGET_TEST_ADAPTERS.keys()),
+        }
 
     @app.post("/migrations", response_model=MigrationSubmitResponse, status_code=202, dependencies=auth)
     async def submit_migration(payload: MigrationRequest) -> MigrationSubmitResponse:

@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import os
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.adapters.registry import get_source_adapter
+from app.adapters.target_registry import get_target_synthesis_adapter, get_target_test_adapter
 
 
 class MigrationRequest(BaseModel):
@@ -28,6 +31,20 @@ class MigrationRequest(BaseModel):
         default_factory=lambda: int(os.environ.get("DEFAULT_MAX_WALL_CLOCK_SECONDS", "3600"))
     )
     max_retry_rounds: int = 5
+
+
+    @field_validator("source_stack")
+    @classmethod
+    def source_supported(cls, key: str) -> str:
+        get_source_adapter(key)
+        return key
+
+    @field_validator("target_stack")
+    @classmethod
+    def target_supported(cls, key: str) -> str:
+        get_target_test_adapter(key)
+        get_target_synthesis_adapter(key)
+        return key
 
 
 class MigrationSubmitResponse(BaseModel):

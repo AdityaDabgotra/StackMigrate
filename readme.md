@@ -24,7 +24,6 @@ and rewrites it in another stack — tested in a sandbox, budget-capped, and <b>
   <a href="https://github.com/AdityaDabgotra/StackMigrate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AdityaDabgotra/StackMigrate/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI status" /></a>
 </p>
 <p>
-  <img src="https://img.shields.io/badge/tests-157%20passing-22C55E?style=for-the-badge" alt="157 tests passing" />
   <img src="https://img.shields.io/badge/roadmap-10%20of%2010%20steps-8B5CF6?style=for-the-badge" alt="10 of 10 roadmap steps" />
 </p>
 
@@ -126,6 +125,19 @@ Two phases that never share a code path:
 | 🔍 **Comprehension** | Source code (any supported stack) | An `IntermediateRepresentation`: endpoints, services, data models, auth, business logic |
 | 🛠️ **Synthesis** | **Only the IR** | Target-stack code, one task per target file |
 
+### Supported backend modules
+
+Read the current registry with `GET /stacks` using the same API key as a migration. Unknown source or target keys return 422 before queueing.
+
+| Direction | Registry keys |
+|---|---|
+| Source | `springboot`, `express`, `nestjs`, `fastapi`, `flask`, `django`, `rails`, `laravel`, `aspnetcore`, `gin`, `axum` |
+| Target | `fastapi` |
+
+Spring Boot uses its Java package selector. For the other readers prefer `"scope_description": "path:src/orders"` for a directory or `"path:src/orders.ts"` for one file. A name such as `orders` matches path words. An explicit `*` selects the full eligible tree. Readers skip hidden paths, common build, dependency and test directories and symlinks. Limits are 200 files, 256 KiB per file and 4 MiB total. Select only files suitable for sending to your configured model provider.
+
+These readers use framework-specific prompts on UTF-8 source files. Review unresolved cross-file routes and dependencies. Registry coverage alone does not establish equivalence on a real application.
+
 ### The pipeline
 
 ```mermaid
@@ -226,7 +238,7 @@ Generated code is untrusted input, and this system can open pull requests. Each 
 ## 🚀 Quick start
 
 > [!IMPORTANT]
-> The tests and the application code are verified. The **Docker image build, `docker compose up` and the CI workflow have not been run yet**, so expect to fix small things on first contact. See [status](#-status-and-known-gaps).
+> CI builds the Docker image and validates the Compose configuration. A full deployment still needs a smoke test. See [status](#-status-and-known-gaps).
 
 ### 🐳 With Docker Compose
 
@@ -312,6 +324,7 @@ No API key, Docker daemon, GitHub token or Postgres is needed to run the suite: 
 | Method | Path | Auth | What it does |
 |---|---|:---:|---|
 | `GET` | `/healthz` | – | Liveness probe |
+| `GET` | `/stacks` | 🔑 | List available sources and targets |
 | `POST` | `/migrations` | 🔑 | Submit a run → `202` with a `run_id` |
 | `GET` | `/migrations/{run_id}` | 🔑 | Phase, tasks, budget, PR draft, `pending_approval`; `404` if the run never started |
 | `POST` | `/migrations/{run_id}/approve` | 🔑 | Resume a paused run and publish. `409` if it isn't awaiting approval |
@@ -408,7 +421,7 @@ stackmigrate/
 │   ├── vcs/                      # GitHub publisher + publishable-path rules
 │   ├── worker/                   # Celery app and the run task
 │   └── main.py                   # production entrypoint (lifespan owns the DB pool)
-├── tests/                        # 157 tests
+├── tests/                        # tests
 ├── Dockerfile, docker-compose.yml, .github/workflows/ci.yml
 └── requirements.txt, requirements-dev.txt, ruff.toml, .env.example
 ```
@@ -419,7 +432,7 @@ stackmigrate/
 
 ## 🧪 Testing
 
-**157 tests**, all passing, with every external collaborator replaced by a fake (LLM, Docker, GitHub, Postgres). The exception is `test_repo_prep.py`, which does a real, tiny `git clone`.
+The suite uses fakes for external collaborators (LLM, Docker, GitHub, Postgres). The exception is `test_repo_prep.py`, which does a real, tiny `git clone`.
 
 | What | Where |
 |---|---|
@@ -470,7 +483,7 @@ Beyond the suite, the following were checked by hand against a real Postgres and
 <td width="50%" valign="top">
 
 **✅ Verified**
-- The full test suite (157)
+- CI runs the test suite on Python 3.12 and 3.13 and builds the Docker image
 - Real Postgres checkpoints, including a pause in one process and approval from another
 - Real API + Celery worker as separate processes
 - Auth, budget aborts, and the fail-closed approval gate under test
@@ -479,9 +492,8 @@ Beyond the suite, the following were checked by hand against a real Postgres and
 <td width="50%" valign="top">
 
 **⚠️ Not yet verified**
-- `docker build` and `docker compose up`
+- `docker compose up`
 - The Docker-socket sandbox path *inside* the worker container
-- The CI workflow (never run)
 - A full run with live LLM calls and a real GitHub PR
 
 </td>
@@ -489,14 +501,13 @@ Beyond the suite, the following were checked by hand against a real Postgres and
 </table>
 
 <details>
-<summary><b>📋 Known gaps (12) — click to expand</b></summary>
+<summary><b>📋 Known gaps — click to expand</b></summary>
 
 <br/>
 
 1. **A run that fails before the graph starts is invisible.** If repo prep fails (bad URL, no access) no checkpoint is written, so `GET /migrations/{id}` returns `404` forever instead of "failed".
 2. **No editor file contract.** Nothing enforces that generated output is exactly the task's declared `target_files`, so an editor could add or rewrite undeclared files (including the target repo's own tests). It also means the sandbox's stale-file cleanup could delete a pre-existing target file an earlier attempt overwrote.
 3. **Error-analysis feedback is not used.** `suggested_fix_instructions` is computed but never reaches the retry prompt, so a retry is a blind second attempt.
-4. **Comprehension undercounts LLM calls.** It records N extraction calls as one, so `max_llm_calls` is looser than it looks.
 5. **Nodes mutate `BudgetState` in place.** Safe today, risky for checkpoint history.
 6. **Wall clock keeps running while a run waits for approval.** Dormant today, since a rejection terminates the run.
 7. **API security is minimal.** One shared key: no per-user identity, rotation or rate limiting; no TLS (put a reverse proxy in front); no record of *who* approved a PR.
