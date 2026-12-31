@@ -113,7 +113,7 @@ def build_graph(
 
     graph.add_edge(START, "comprehension")
     graph.add_conditional_edges(
-        "comprehension", route_after_comprehension, {CONTINUE: "synthesis", BUDGET_EXHAUSTED: "budget_abort"}
+        "comprehension", route_after_comprehension, {CONTINUE: "synthesis", BUDGET_EXHAUSTED: "budget_abort", FINISH: END}
     )
 
     # Initial dispatch: whatever's ready with no dependencies at all.

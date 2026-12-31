@@ -75,4 +75,4 @@ class BudgetState(BaseModel):
             return 0
         reserve = self.max_call_cost_usd or self.default_call_reserve_usd  # real observation beats the guess
         # tiny epsilon: float division like 0.4 // 0.1 yields 3.0, one call short
-        return max(1, min(wanted, int((self.remaining_usd() + 1e-9) // reserve)))
+        return max(1, min(wanted, self.max_llm_calls - self.llm_calls_made, int((self.remaining_usd() + 1e-9) // reserve)))

@@ -54,7 +54,7 @@ class SpringBootSourceAdapter(SourceAdapter):
         for dirpath, dirnames, filenames in os.walk(java_root):
             dirnames[:] = [d for d in dirnames if d.lower() not in _SKIP_DIR_NAMES]
             for filename in filenames:
-                if filename.endswith(".java"):
+                if filename.endswith(".java") and not os.path.islink(os.path.join(dirpath, filename)):
                     full_path = os.path.join(dirpath, filename)
                     candidates.append((full_path, os.path.relpath(full_path, repo_root)))
 
@@ -142,7 +142,11 @@ File: {file.relative_path}
 
     @staticmethod
     def _find_java_source_root(repo_root: str) -> str | None:
-        candidate = os.path.join(repo_root, "src", "main", "java")
+        candidate = repo_root
+        for component in ("src", "main", "java"):
+            candidate = os.path.join(candidate, component)
+            if os.path.islink(candidate):
+                return None
         return candidate if os.path.isdir(candidate) else None
 
     @staticmethod

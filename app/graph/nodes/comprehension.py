@@ -26,9 +26,11 @@ from typing import Protocol
 
 from app.adapters.base import DiscoveredFile, SourceAdapter
 from app.adapters.registry import get_source_adapter
+from app.adapters.scoped import ScopeError
 from app.core.llm import ExtractionResponse, FileExtractionResult, RawExtractedUnit
 from app.core.text import find_capitalized_tokens, slugify
 from app.graph.state import (
+    BudgetState,
     ComprehensionResult,
     DataModelUnit,
     EndpointUnit,
@@ -106,6 +108,7 @@ async def run_comprehension(
     remaining_budget_usd: float,
     extractor: Extractor,
     adapter: SourceAdapter | None = None,
+    budget: BudgetState | None = None,
 ) -> tuple[ComprehensionResult, float, list[str]]:
     """
     Pure-ish orchestration function, separated from the LangGraph node
@@ -128,7 +131,7 @@ async def run_comprehension(
         )
 
     for file in files:
-        if total_cost >= remaining_budget_usd:
+        if total_cost >= remaining_budget_usd or (budget is not None and budget.is_exhausted()):
             error_log.append(
                 f"Budget exhausted before analyzing '{file.relative_path}' "
                 f"({len(files) - files.index(file)} file(s) skipped)."
@@ -141,10 +144,14 @@ async def run_comprehension(
             response = await extractor.extract(prompt)
         except Exception as exc:  # noqa: BLE001 — deliberately broad: any single-file extraction
             # failure must not abort the whole run; log and continue with the rest.
+            if budget is not None:
+                budget.record_call(0.0)
             error_log.append(f"Extraction failed for '{file.relative_path}': {exc!r}")
             ambiguities.append(f"'{file.relative_path}' could not be analyzed due to an extraction error.")
             continue
 
+        if budget is not None:
+            budget.record_call(response.cost_usd)
         total_cost += response.cost_usd
         result: FileExtractionResult = response.result
         ambiguities.extend(f"{file.relative_path}: {a}" for a in result.ambiguities)
@@ -215,18 +222,27 @@ def build_comprehension_node(extractor: Extractor):
                 "error_log": ["Comprehension skipped: budget already exhausted before this node ran."],
             }
 
-        result, cost, node_errors = await run_comprehension(
-            repo_root=config["local_checkout_path"],
-            scope_description=config["scope_description"],
-            source_stack=config["source_stack"],
-            remaining_budget_usd=budget.remaining_usd(),
-            extractor=extractor,
-        )
+        budget = budget.model_copy()
+        try:
+            result, _, node_errors = await run_comprehension(
+                repo_root=config["local_checkout_path"],
+                scope_description=config["scope_description"],
+                source_stack=config["source_stack"],
+                remaining_budget_usd=budget.remaining_usd(),
+                extractor=extractor,
+                budget=budget,
+            )
+        except (ScopeError, OSError) as exc:
+            return {"phase": MigrationPhase.FAILED, "error_log": [f"Source discovery failed: {exc}"]}
 
-        # track_max=False: this is the SUM of many extraction calls, not one call, so it
-        # must not inflate the per-call cost estimate used to size editor waves.
-        budget.record_call(cost_usd=cost, track_max=False)
-        next_phase = MigrationPhase.SYNTHESIS_PLANNING if result.units else MigrationPhase.FAILED
+        if budget.is_exhausted():
+            next_phase = MigrationPhase.ABORTED_BUDGET
+        elif not result.units or node_errors:
+            next_phase = MigrationPhase.NEEDS_HUMAN
+            if not result.units:
+                node_errors.append("Migration could not run. No units extracted. Check the source stack and scope.")
+        else:
+            next_phase = MigrationPhase.SYNTHESIS_PLANNING
 
         return {
             "comprehension": result,

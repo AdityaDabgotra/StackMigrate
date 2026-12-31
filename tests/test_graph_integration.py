@@ -198,17 +198,8 @@ async def test_full_pipeline_comprehension_through_sandbox():
 
 
 @pytest.mark.asyncio
-async def test_pipeline_routes_to_sandbox_directly_when_synthesis_yields_no_tasks():
-    """
-    An empty/failed comprehension produces zero tasks; the graph must
-    still terminate cleanly via the NO_READY_TASKS sentinel edge rather
-    than erroring out on an empty Send() dispatch. With Step 5's wiring,
-    "no diffs" flows onward from sandbox_test into error_analysis (since
-    there's no full_suite_result to call a pass), which correctly
-    recognizes it has nothing to analyze and escalates to NEEDS_HUMAN
-    rather than dead-ending at sandbox_test's own ERROR_ANALYSIS phase
-    the way Step 4's shorter graph did.
-    """
+async def test_empty_comprehension_requests_help_without_dispatching_tasks():
+    """An empty scope needs review before editors or the sandbox can do useful work."""
     with tempfile.TemporaryDirectory() as source_root, tempfile.TemporaryDirectory() as target_root:
         # deliberately do NOT write any Spring files -> discovery finds nothing
         extractor = FakeExtractor()

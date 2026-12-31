@@ -7,9 +7,11 @@ looks the adapter up by key and stays untouched.
 from __future__ import annotations
 
 from app.adapters.base import SourceAdapter
+from app.adapters.scoped import READERS
 from app.adapters.springboot.source_adapter import SpringBootSourceAdapter
 
 SOURCE_ADAPTERS: dict[str, SourceAdapter] = {
+    **{reader.stack_key: reader for reader in READERS},
     "springboot": SpringBootSourceAdapter(),
 }
 
