@@ -20,28 +20,7 @@ import asyncio
 import os
 from typing import Protocol
 
-_TARGET_SCAFFOLDS = {
-    "fastapi": {
-        "requirements.txt": "fastapi>=0.115.0\nuvicorn[standard]>=0.32.0\npydantic>=2.9.0\npytest>=8.3.0\nhttpx>=0.27.0\n",
-        "app/__init__.py": "",
-        "app/main.py": (
-            "from fastapi import FastAPI\n\n"
-            "app = FastAPI()\n\n\n"
-            '@app.get("/health")\n'
-            "async def health():\n"
-            '    return {"status": "ok"}\n'
-        ),
-        "tests/__init__.py": "",
-        "tests/test_health.py": (
-            "from fastapi.testclient import TestClient\n\n"
-            "from app.main import app\n\n"
-            "client = TestClient(app)\n\n\n"
-            "def test_health():\n"
-            '    response = client.get("/health")\n'
-            "    assert response.status_code == 200\n"
-        ),
-    }
-}
+from app.services.scaffolds import SCAFFOLDS
 
 
 class RepoPreparer(Protocol):
@@ -76,7 +55,7 @@ class GitRepoPreparer:
             return dest
 
         os.makedirs(dest, exist_ok=True)
-        scaffold = _TARGET_SCAFFOLDS.get(target_stack)
+        scaffold = SCAFFOLDS.get(target_stack)
         if scaffold is None:
             raise ValueError(f"No scaffold available for target stack '{target_stack}' and no target_repo_url given.")
         for relative_path, content in scaffold.items():

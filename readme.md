@@ -132,11 +132,32 @@ Read the current registry with `GET /stacks` using the same API key as a migrati
 | Direction | Registry keys |
 |---|---|
 | Source | `springboot`, `express`, `nestjs`, `fastapi`, `flask`, `django`, `rails`, `laravel`, `aspnetcore`, `gin`, `axum` |
-| Target | `fastapi` |
+| Target | `fastapi`, `flask`, `express` |
 
 Spring Boot uses its Java package selector. For the other readers prefer `"scope_description": "path:src/orders"` for a directory or `"path:src/orders.ts"` for one file. A name such as `orders` matches path words. An explicit `*` selects the full eligible tree. Readers skip hidden paths, common build, dependency and test directories and symlinks. Limits are 200 files, 256 KiB per file and 4 MiB total. Select only files suitable for sending to your configured model provider.
 
 These readers use framework-specific prompts on UTF-8 source files. Review unresolved cross-file routes and dependencies. Registry coverage alone does not establish equivalence on a real application.
+
+### Target runtime requirements
+
+| Key | Fresh app | Generated route contract | Sandbox |
+|---|---|---|---|
+| `fastapi` | `app/main.py` | Export `router` from `app/routers/*.py` | Python 3.12, pytest |
+| `flask` | `app/main.py` | Export `bp` from `app/routes/*.py` | Python 3.12, pytest |
+| `express` | `src/app.js` | Export a CommonJS router from `src/routes/*.js` | Node 22, node:test |
+
+Example request body for a dry run (replace the repository and scope with your own).
+
+```json
+{
+  "source_repo_url": "https://github.com/org/orders.git",
+  "source_stack": "django",
+  "target_stack": "express",
+  "scope_description": "path:orders"
+}
+```
+
+Fresh scaffolds auto-register route modules. With `target_repo_url`, supply compatible wiring and tests in the checkout. Python targets require simple registry requirements in `requirements.txt` with binary wheels. Express uses registry version ranges from `package.json` with lifecycle scripts disabled. Custom indexes, lockfile resolution, private packages and local dependencies are unsupported. Installation sees only a sanitized manifest. Tests mount the workspace and staged packages read-only with networking disabled. Include behavior tests for your application. The scaffold health check alone cannot verify equivalence.
 
 ### The pipeline
 
@@ -313,7 +334,7 @@ pytest tests/ -v
 
 </details>
 
-No API key, Docker daemon, GitHub token or Postgres is needed to run the suite: every external collaborator is faked. Lint with `ruff check app tests`.
+Default local tests run without API keys, Docker or Postgres. Set `STACKMIGRATE_DOCKER_TESTS=1` to run the real route tests with Docker. GitHub Actions runs these on Python 3.12. Lint with `ruff check app tests`.
 
 <p align="right"><a href="#readme-top">⬆ back to top</a></p>
 
@@ -432,10 +453,11 @@ stackmigrate/
 
 ## 🧪 Testing
 
-The suite uses fakes for external collaborators (LLM, Docker, GitHub, Postgres). The exception is `test_repo_prep.py`, which does a real, tiny `git clone`.
+The suite uses fakes for the model, GitHub publisher and Postgres. Repo preparation exercises a real shallow clone. The Docker integration suite installs dependencies and serves a fixture route for each target.
 
 | What | Where |
 |---|---|
+| Target layouts, manifest filtering and container HTTP checks | `test_web_targets.py` |
 | Every node in isolation | `test_*_node.py` |
 | The **real compiled graph** end-to-end (real `Send()`, reducers, conditional edges) | `test_graph_integration.py` |
 | Retry loop recovers; round cap terminates a run that never stops failing | `test_graph_integration.py` |

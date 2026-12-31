@@ -28,6 +28,7 @@ class TargetTestAdapter(ABC):
     #: Docker image the sandbox runs this stack's containers from.
     #: Pin to a specific tag (not `latest`) for reproducible runs.
     base_docker_image: str
+    manifest: str = "requirements.txt"
 
     @abstractmethod
     def install_command(self) -> list[str]:

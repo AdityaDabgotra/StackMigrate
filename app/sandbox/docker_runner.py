@@ -18,9 +18,8 @@ not have it (running the migrated code's test suite):
 
 Both containers additionally run: as a non-root uid, with all Linux
 capabilities dropped, with `no-new-privileges`, with a hard memory/CPU/
-pids ceiling, and with the workspace as the only writable bind mount
-(container rootfs is read-only; scratch space is an in-memory tmpfs
-that disappears with the container).
+pids ceiling, and a read-only workspace visible only during tests.
+An ephemeral dependency directory bridges the two containers.
 
 `_build_container_kwargs` is deliberately pure (no docker import, no
 I/O) so its correctness — the actual security-relevant configuration —
@@ -32,12 +31,15 @@ Docker SDK.
 from __future__ import annotations
 
 import os
+import tempfile
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 from app.adapters.target_test_base import TargetTestAdapter
 from app.graph.state import TestOutcome, TestResult
 from app.sandbox.interface import SandboxRunResult
+from app.sandbox.manifests import stage_manifest
 
 _MAX_CAPTURED_OUTPUT_CHARS = 20_000  # truncate before it ever reaches an LLM prompt or gets stored
 
@@ -78,12 +80,13 @@ def _build_container_kwargs(
         "image": image,
         "command": command,
         "working_dir": "/workspace",
-        "volumes": {os.path.realpath(workspace_root): {"bind": "/workspace", "mode": "rw"}},
+        "volumes": {os.path.realpath(workspace_root): {"bind": "/workspace", "mode": "ro"}},
         "network_disabled": network_disabled,
         "mem_limit": limits.memory_limit,
         "nano_cpus": limits.nano_cpus,
         "pids_limit": limits.pids_limit,
         "user": "1000:1000",
+        "environment": {"HOME": "/tmp", "PYTHONDONTWRITEBYTECODE": "1"},
         "cap_drop": ["ALL"],
         "security_opt": ["no-new-privileges"],
         "read_only": True,
@@ -131,6 +134,28 @@ class DockerSandboxRunner:
     def run(
         self, *, workspace_root: str, adapter: TargetTestAdapter, task_id: str | None = None
     ) -> SandboxRunResult:
+        workspace = Path(workspace_root).resolve()
+        # Keep the mount within STACKMIGRATE_WORK_DIR, at the same path on
+        # both sides of the Docker socket. Never reuse dependencies on retry.
+        try:
+            with tempfile.TemporaryDirectory(dir=workspace.parent, prefix="deps-") as directory:
+                deps = Path(directory)
+                stage_manifest(workspace, deps, adapter.manifest)
+                uid = getattr(os, "getuid", lambda: 1000)()
+                if uid == 0:
+                    os.chown(deps, 1000, 1000)
+                    uid = 1000
+                return self._run_staged(workspace_root, adapter, task_id, directory, uid)
+        except (OSError, ValueError) as exc:
+            return SandboxRunResult(
+                test_result=TestResult(
+                    task_id=task_id, outcome=TestOutcome.ERROR,
+                    raw_output=f"Dependency setup failed: {exc}", duration_seconds=0.0,
+                ),
+                setup_output="", setup_succeeded=False,
+            )
+
+    def _run_staged(self, workspace_root, adapter, task_id, directory, uid) -> SandboxRunResult:
         install_kwargs = _build_container_kwargs(
             workspace_root=workspace_root,
             image=adapter.base_docker_image,
@@ -138,6 +163,10 @@ class DockerSandboxRunner:
             network_disabled=False,
             limits=self._limits,
         )
+
+        install_kwargs["working_dir"] = "/deps"
+        install_kwargs["volumes"] = {directory: {"bind": "/deps", "mode": "rw"}}
+        install_kwargs["user"] = f"{uid}:{uid}"
 
         try:
             install_output, install_exit, install_duration = self._run_container(
@@ -171,6 +200,10 @@ class DockerSandboxRunner:
             network_disabled=True,
             limits=self._limits,
         )
+
+        test_kwargs["volumes"][directory] = {"bind": "/deps", "mode": "ro"}
+        test_kwargs["user"] = f"{uid}:{uid}"
+        test_kwargs["environment"].update({"PYTHONPATH": "/deps/site", "NODE_PATH": "/deps/node_modules"})
 
         try:
             test_output, test_exit, test_duration = self._run_container(
