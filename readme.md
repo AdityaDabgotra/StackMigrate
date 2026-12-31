@@ -159,6 +159,39 @@ Example request body for a dry run (replace the repository and scope with your o
 
 Fresh scaffolds auto-register route modules. With `target_repo_url`, supply compatible wiring and tests in the checkout. Python targets require simple registry requirements in `requirements.txt` with binary wheels. Express uses registry version ranges from `package.json` with lifecycle scripts disabled. Custom indexes, lockfile resolution, private packages and local dependencies are unsupported. Installation sees only a sanitized manifest. Tests mount the workspace and staged packages read-only with networking disabled. Include behavior tests for your application. The scaffold health check alone cannot verify equivalence.
 
+### Register another stack
+
+The API and worker read `STACKMIGRATE_PROFILES_JSON` at startup. Supply the same trusted JSON on both. Start with [examples/profiles.json](examples/profiles.json), which adds a TypeScript library reader and a Node CommonJS target. Restart both services after changing the profiles.
+
+```powershell
+$env:STACKMIGRATE_PROFILES_JSON = Get-Content -Raw examples/profiles.json
+docker compose up --build
+```
+
+```bash
+export STACKMIGRATE_PROFILES_JSON="$(cat examples/profiles.json)"
+docker compose up --build
+```
+
+1. Add a source key with filename extensions and extraction guidance. The `behavior` unit can describe a public interface, state transitions, side effects and dependencies outside HTTP applications.
+2. Add a target key with a relative directory, extension and conventions. Each unit maps to a normalized snake_case filename. Units mapping to the same file share an editor.
+3. Provide a trusted prebuilt test image, an argument list and an exact output line indicating success. Custom targets skip installation and run offline with a read-only checkout. The suite must exit zero and print the configured line. Prefer immutable image digests and a test command that rejects empty suites.
+4. Check `GET /stacks`. Targets in `requires_target_repo` need a checkout with the target project and tests. Requests select registered keys. They cannot set a Docker image or command.
+
+For example, with the sample profiles, put a TypeScript function named `double` in `double.ts`. The target repo should contain one Node test importing `./src/double.js` and checking expected behavior. The example marker `# pass 1` assumes exactly one passing test. Adjust it for your runner.
+
+```json
+{
+  "source_repo_url": "https://github.com/org/source-library.git",
+  "source_stack": "ts-library",
+  "scope_description": "path:double.ts",
+  "target_stack": "node-library",
+  "target_repo_url": "https://github.com/org/node-test-project.git"
+}
+```
+
+Profiles support scoped text modules. They cannot guarantee a correct rewrite of an arbitrary application, migrate live data or infer build and deployment infrastructure. Validate each new pair with representative acceptance tests.
+
 ### The pipeline
 
 ```mermaid
@@ -405,6 +438,7 @@ Copy `.env.example` to `.env`.
 | `GITHUB_TOKEN` | to publish PRs | – | Used by the GitHub publisher |
 | `MIGRATION_DB_URL` | local dev | `postgresql://…@localhost:5432/stackmigrate` | LangGraph checkpoint store |
 | `REDIS_URL` | local dev | `redis://localhost:6379/0` | Celery broker and backend |
+| `STACKMIGRATE_PROFILES_JSON` | – | `{}` | Trusted source and target profiles shared by API and worker |
 | `STACKMIGRATE_WORK_DIR` | – | Private temporary directory | Where run checkouts live. With compose it must be the **same absolute path on the host and in the worker** |
 | `DEFAULT_MAX_USD_PER_RUN` | – | `5.00` | Cost ceiling |
 | `DEFAULT_MAX_LLM_CALLS_PER_RUN` | – | `500` | Call-count ceiling |
@@ -465,6 +499,7 @@ The suite uses fakes for the model, GitHub publisher and Postgres. Repo preparat
 | What | Where |
 |---|---|
 | Security checks | CI runs Bandit across all severity levels and pip-audit for the resolved production requirements. |
+| Custom TypeScript → Node example with fixture model and offline Node tests | `test_profiles.py` |
 | Target layouts, manifest filtering and container HTTP checks | `test_web_targets.py` |
 | Every node in isolation | `test_*_node.py` |
 | The **real compiled graph** end-to-end (real `Send()`, reducers, conditional edges) | `test_graph_integration.py` |

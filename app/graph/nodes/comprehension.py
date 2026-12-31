@@ -30,6 +30,7 @@ from app.adapters.scoped import ScopeError
 from app.core.llm import ExtractionResponse, FileExtractionResult, RawExtractedUnit
 from app.core.text import find_capitalized_tokens, slugify
 from app.graph.state import (
+    BehaviorUnit,
     BudgetState,
     ComprehensionResult,
     DataModelUnit,
@@ -88,7 +89,7 @@ def _referenced_names(payload) -> list[str]:
         if payload.response_model:
             names.append(payload.response_model)
         return names
-    if isinstance(payload, ServiceUnit):
+    if isinstance(payload, (ServiceUnit, BehaviorUnit)):
         return list(payload.depends_on)
     if isinstance(payload, RepositoryUnit):
         return [payload.target_data_model]

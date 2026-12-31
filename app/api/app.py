@@ -37,6 +37,7 @@ from typing import Any, Callable
 from fastapi import Depends, FastAPI, HTTPException, Request
 from langgraph.types import Command
 
+from app.adapters.profiles import PROFILES
 from app.adapters.registry import SOURCE_ADAPTERS
 from app.adapters.target_registry import TARGET_SYNTHESIS_ADAPTERS, TARGET_TEST_ADAPTERS
 from app.api.auth import make_api_key_dependency
@@ -176,6 +177,7 @@ def create_app(
     async def stacks() -> dict[str, list[str]]:
         return {
             "sources": sorted(SOURCE_ADAPTERS),
+            "requires_target_repo": sorted(PROFILES.targets),
             "targets": sorted(TARGET_SYNTHESIS_ADAPTERS.keys() & TARGET_TEST_ADAPTERS.keys()),
         }
 

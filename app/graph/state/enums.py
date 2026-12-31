@@ -21,6 +21,7 @@ class SemanticUnitKind(str, Enum):
     REPOSITORY = "repository"      # data access layer
     MIDDLEWARE = "middleware"      # auth filters, interceptors, guards
     CONFIG = "config"              # app wiring, DI config, env setup
+    BEHAVIOR = "behavior"          # module outside the built-in HTTP and data layers
     UTILITY = "utility"            # shared helpers with no framework coupling
 
 

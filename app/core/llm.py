@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, Field
 
 from app.graph.state import (
+    BehaviorUnit,
     DataModelUnit,
     EndpointUnit,
     ErrorAnalysis,
@@ -49,7 +50,7 @@ class RawExtractedUnit(BaseModel):
 
     kind: SemanticUnitKind
     name: str = Field(description="The primary identifier for this unit, e.g. the class or method name")
-    payload: EndpointUnit | ServiceUnit | DataModelUnit | RepositoryUnit | MiddlewareUnit
+    payload: EndpointUnit | ServiceUnit | DataModelUnit | RepositoryUnit | MiddlewareUnit | BehaviorUnit
     stack_specific_hints: dict = Field(default_factory=dict)
 
 

@@ -12,6 +12,7 @@ x-app-env: &app-env
   # Inside the compose network the services are reachable by name, not localhost.
   MIGRATION_DB_URL: postgresql://stackmigrate:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/stackmigrate
   REDIS_URL: redis://redis:6379/0
+  STACKMIGRATE_PROFILES_JSON: ${STACKMIGRATE_PROFILES_JSON:-}
   DEFAULT_MAX_USD_PER_RUN: ${DEFAULT_MAX_USD_PER_RUN:-5.00}
   DEFAULT_MAX_LLM_CALLS_PER_RUN: ${DEFAULT_MAX_LLM_CALLS_PER_RUN:-500}
   DEFAULT_MAX_WALL_CLOCK_SECONDS: ${DEFAULT_MAX_WALL_CLOCK_SECONDS:-3600}

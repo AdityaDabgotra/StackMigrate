@@ -14,6 +14,7 @@ from app.graph.state.enums import (
 )
 from app.graph.state.graph_state import GraphState, MigrationRunConfig
 from app.graph.state.ir import (
+    BehaviorUnit,
     ComprehensionResult,
     DataModelUnit,
     EndpointUnit,
@@ -41,6 +42,7 @@ __all__ = [
     "TestOutcome",
     "GraphState",
     "MigrationRunConfig",
+    "BehaviorUnit",
     "ComprehensionResult",
     "DataModelUnit",
     "EndpointUnit",
