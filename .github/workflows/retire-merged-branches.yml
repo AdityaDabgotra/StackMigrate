@@ -1,0 +1,59 @@
+name: Retire merged branches for PRs 2 through 6
+
+# One-time cleanup. This can only run for the merge of PR 6 into main.
+# No checkout, external actions or code from the pull request.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  retire:
+    if: >-
+      github.repository == 'AdityaDabgotra/StackMigrate' &&
+      github.event.number == 6 &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'feature/migration-matrix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Remove only unchanged heads of the five merged pull requests
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MATRIX_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git init --bare -q retired.git
+          cd retired.git
+          git remote add origin "https://github.com/AdityaDabgotra/StackMigrate.git"
+          git config credential.helper '!gh auth git-credential'
+
+          retire() {
+            local number="$1" branch="$2" expected="$3" merged current
+            [[ "$expected" =~ ^[0-9a-f]{40}$ ]] || return 1
+            merged="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq '
+              select(.merged == true and .base.ref == "main" and
+                     .head.repo.full_name == "AdityaDabgotra/StackMigrate")
+              | .head.ref + " " + .head.sha')"
+            [[ "$merged" == "$branch $expected" ]] || return 1
+            current="$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)"
+            if [[ "$current" != "$expected" ]]; then
+              echo "Skipping missing or changed branch $branch"
+              return 0
+            fi
+            # The server must still have this exact commit at deletion time.
+            git push --force-with-lease="refs/heads/$branch:$expected" origin ":refs/heads/$branch"
+          }
+
+          retire 2 feature/multi-stack-sources c5b914c64f409ad8ff02cf2cde1e4ed76265af73
+          retire 3 feature/isolated-runtime-targets 3be0b7df6f01d4d260122d058a879cdd98d496c2
+          retire 4 feature/verified-migration-output ad2cbc9c3d2b390fb2a85dadcd6b04217c376081
+          retire 5 feature/custom-stack-profiles c1de307d73a301255fea302b630638097a1dd091
+          retire 6 feature/migration-matrix "$MATRIX_HEAD"
