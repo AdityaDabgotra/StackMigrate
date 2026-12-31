@@ -464,7 +464,7 @@ The suite uses fakes for the model, GitHub publisher and Postgres. Repo preparat
 
 | What | Where |
 |---|---|
-| Security checks | CI runs Bandit for medium and high severity findings and pip-audit for the resolved production requirements. |
+| Security checks | CI runs Bandit across all severity levels and pip-audit for the resolved production requirements. |
 | Target layouts, manifest filtering and container HTTP checks | `test_web_targets.py` |
 | Every node in isolation | `test_*_node.py` |
 | The **real compiled graph** end-to-end (real `Send()`, reducers, conditional edges) | `test_graph_integration.py` |

@@ -30,6 +30,7 @@ Docker SDK.
 
 from __future__ import annotations
 
+import logging
 import os
 import tempfile
 import time
@@ -132,7 +133,7 @@ class DockerSandboxRunner:
             try:
                 container.remove(force=True)
             except Exception:  # noqa: BLE001 — cleanup best-effort, never masks the real result/error
-                pass
+                logging.getLogger(__name__).warning("Could not remove sandbox container %s", container.id)
 
     def run(
         self, *, workspace_root: str, adapter: TargetTestAdapter, task_id: str | None = None
