@@ -159,6 +159,10 @@ Example request body for a dry run (replace the repository and scope with your o
 
 Fresh scaffolds auto-register route modules. With `target_repo_url`, supply compatible wiring and tests in the checkout. Python targets require simple registry requirements in `requirements.txt` with binary wheels. Express uses registry version ranges from `package.json` with lifecycle scripts disabled. Custom indexes, lockfile resolution, private packages and local dependencies are unsupported. Installation sees only a sanitized manifest. Tests mount the workspace and staged packages read-only with networking disabled. Include behavior tests for your application. The scaffold health check alone cannot verify equivalence.
 
+### What the tests cover
+
+The CI matrix exercises all 11 built-in readers against all 3 writers, including same-stack requests. The 33 cases use fixed model responses and a simulated sandbox. They check scope, routing, cross-stack isolation, output paths, file contents and budgeting. Separate Docker tests serve a fixture endpoint on each target and run a custom library example. Neither suite measures live model accuracy.
+
 ### Register another stack
 
 The API and worker read `STACKMIGRATE_PROFILES_JSON` at startup. Supply the same trusted JSON on both. Start with [examples/profiles.json](examples/profiles.json), which adds a TypeScript library reader and a Node CommonJS target. Restart both services after changing the profiles.
@@ -499,6 +503,7 @@ The suite uses fakes for the model, GitHub publisher and Postgres. Repo preparat
 | What | Where |
 |---|---|
 | Security checks | CI runs Bandit across all severity levels and pip-audit for the resolved production requirements. |
+| All 33 built-in adapter combinations | `test_migration_matrix.py` |
 | Custom TypeScript → Node example with fixture model and offline Node tests | `test_profiles.py` |
 | Target layouts, manifest filtering and container HTTP checks | `test_web_targets.py` |
 | Every node in isolation | `test_*_node.py` |
@@ -537,6 +542,16 @@ Beyond the suite, the following were checked by hand against a real Postgres and
 <p align="right"><a href="#readme-top">⬆ back to top</a></p>
 
 ---
+
+## Beyond the original roadmap
+
+| Capability | Status |
+|---|---|
+| Stack selection | Authenticated registry and validation before enqueueing |
+| Module migration | 11 built-in source frameworks and 3 targets, plus operator-defined profiles |
+| Verification | Network-isolated Docker tests, per-file model accounting, assigned-file checks |
+| Review | Downloadable snapshots for dry runs and approvals, including fresh scaffold files |
+| Still needed | Live equivalence benchmarks, full deployment tests and broader support for large multi-module applications |
 
 ## 🚧 Status and known gaps
 
