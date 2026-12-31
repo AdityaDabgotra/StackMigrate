@@ -171,6 +171,9 @@ async def test_approve_publishes_pr_when_run_is_awaiting_approval():
         assert pre["pending_approval"]["files"] and pre["pending_approval"]["title"]
         assert publisher.calls == []
 
+        files = client.get("/migrations/run-approve-test/files")
+        assert files.status_code == 200
+        assert set(files.json()) == set(pre["pending_approval"]["files"])
         response = client.post("/migrations/run-approve-test/approve")
 
         assert response.status_code == 200
@@ -178,6 +181,7 @@ async def test_approve_publishes_pr_when_run_is_awaiting_approval():
         assert body["phase"] == "done"
         assert body["pr_url"] == "https://github.com/acme/orders-api/pull/7"
         assert len(publisher.calls) == 1
+        assert {diff.path: diff.content for diff in publisher.calls[0]["files"]} == files.json()
 
         # status reflects the resumed run, and the pending-approval block is gone
         after = client.get("/migrations/run-approve-test").json()

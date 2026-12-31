@@ -79,9 +79,7 @@ async def test_editor_node_marks_retrying_on_failure_below_max_retries():
     assert update["tasks"][0].status == TaskStatus.RETRYING
     assert update["tasks"][0].retry_count == 1
     assert "editor_results" not in update
-    assert "budget_deltas" not in update  # failed call: no cost recorded (real client would still incur cost
-    # for a partial call in practice, but the fake never "spends" on
-    # failure here since it raises before returning a response)
+    assert update["budget_deltas"] == [0.0]  # count the attempt with unknown cost
 
 
 @pytest.mark.asyncio

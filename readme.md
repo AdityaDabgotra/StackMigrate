@@ -242,6 +242,7 @@ Generated code is untrusted input, and this system can open pull requests. Each 
 |---|---|
 | 💥 Running LLM-generated code | Docker sandbox: test container has **no network**, runs non-root, drops all capabilities, read-only rootfs, CPU/memory limits |
 | 📂 Path traversal in generated files | Every diff path is untrusted: absolute paths, `..`, backslashes and odd characters are refused, and a batch with one bad path writes **nothing** |
+| Unexpected model output | Each editor must return every assigned path once and stay within that set. Incomplete task graphs stop before testing. |
 | 🚫 Poisoned PRs | `.github/`, `.git/`, `.gitattributes` and `.gitmodules` are never publishable (a generated workflow could run with repository secrets) |
 | 🐚 Shell injection | Install and test commands are argv lists, never shell strings |
 | 💸 Runaway spend | Cost, call-count and wall-clock ceilings; parallel waves are sized by the largest call seen so far, so a wave can't overshoot by much |
@@ -301,7 +302,10 @@ curl -X POST http://127.0.0.1:8000/migrations \
 # 2. watch it
 curl -H "X-API-Key: $KEY" http://127.0.0.1:8000/migrations/<run_id>
 
-# 3. when phase is "awaiting_approval", review `pending_approval`, then:
+# 3. inspect files after testing
+curl -H "X-API-Key: $KEY" http://127.0.0.1:8000/migrations/<run_id>/files
+
+# 4. when phase is "awaiting_approval", review `pending_approval`, then:
 curl -X POST -H "X-API-Key: $KEY" http://127.0.0.1:8000/migrations/<run_id>/approve
 #   or reject with a note:
 curl -X POST -H "X-API-Key: $KEY" -H "content-type: application/json" \
@@ -347,6 +351,7 @@ Default local tests run without API keys, Docker or Postgres. Set `STACKMIGRATE_
 | `GET` | `/healthz` | – | Liveness probe |
 | `GET` | `/stacks` | 🔑 | List available sources and targets |
 | `POST` | `/migrations` | 🔑 | Submit a run → `202` with a `run_id` |
+| `GET` | `/migrations/{run_id}/files` | 🔑 | Download tested file contents keyed by path for review or a dry run. Returns 409 before aggregation. |
 | `GET` | `/migrations/{run_id}` | 🔑 | Phase, tasks, budget, PR draft, `pending_approval`; `404` if the run never started |
 | `POST` | `/migrations/{run_id}/approve` | 🔑 | Resume a paused run and publish. `409` if it isn't awaiting approval |
 | `POST` | `/migrations/{run_id}/reject` | 🔑 | Resume a paused run as rejected (optional `{"feedback": "..."}`) |
@@ -377,6 +382,8 @@ Authentication is the `X-API-Key` header. Per-run limits can be set in the reque
   "pr_url": null
 }
 ```
+
+Review the file snapshot before approving. For a fresh project this includes the complete scaffold, which may replace same-named files in a destination. Supply `target_repo_url` for existing projects to publish generated modules only. A dry run omits `github_target_repo` and keeps the same output available for download.
 
 After a decision, `pending_approval` is `null` and `approval_status` / `human_feedback` are filled in.
 
@@ -528,16 +535,12 @@ Beyond the suite, the following were checked by hand against a real Postgres and
 <br/>
 
 1. **A run that fails before the graph starts is invisible.** If repo prep fails (bad URL, no access) no checkpoint is written, so `GET /migrations/{id}` returns `404` forever instead of "failed".
-2. **No editor file contract.** Nothing enforces that generated output is exactly the task's declared `target_files`, so an editor could add or rewrite undeclared files (including the target repo's own tests). It also means the sandbox's stale-file cleanup could delete a pre-existing target file an earlier attempt overwrote.
-3. **Error-analysis feedback is not used.** `suggested_fix_instructions` is computed but never reaches the retry prompt, so a retry is a blind second attempt.
-5. **Nodes mutate `BudgetState` in place.** Safe today, risky for checkpoint history.
-6. **Wall clock keeps running while a run waits for approval.** Dormant today, since a rejection terminates the run.
-7. **API security is minimal.** One shared key: no per-user identity, rotation or rate limiting; no TLS (put a reverse proxy in front); no record of *who* approved a PR.
-8. **The approval lock is in-process.** With several API replicas, two could both resume a run; serialize on the run in the database.
-9. **Reviewers see the PR body and file paths, not file contents or a diff.**
-10. **Reject is terminal.** No "request changes" loop that feeds `human_feedback` back to the editors; runs left waiting never expire.
-11. **The worker holds the Docker socket** (root-equivalent on the host). Options: rootless Docker, a remote sandbox host, or a dedicated sandbox service.
-12. **Dependencies are unpinned** (`>=` ranges). Generate a lock file (for example with `pip-compile`) before relying on reproducible builds.
+2. **Wall clock keeps running while a run waits for approval.** Dormant today, since a rejection terminates the run.
+3. **API security is minimal.** One shared key: no per-user identity, rotation or rate limiting; no TLS (put a reverse proxy in front); no record of *who* approved a PR.
+4. **The approval lock is in-process.** With several API replicas, two could both resume a run; serialize on the run in the database.
+5. **Reject is terminal.** No "request changes" loop that feeds `human_feedback` back to the editors; runs left waiting never expire.
+6. **The worker holds the Docker socket** (root-equivalent on the host). Options: rootless Docker, a remote sandbox host, or a dedicated sandbox service.
+7. **Dependencies are unpinned** (`>=` ranges). Generate a lock file (for example with `pip-compile`) before relying on reproducible builds.
 
 </details>
 

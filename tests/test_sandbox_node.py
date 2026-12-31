@@ -192,7 +192,9 @@ async def test_sandbox_does_not_apply_code_from_tasks_that_did_not_succeed():
             ],
         }
 
-        await node(state)
+        update = await node(state)
 
-        assert os.path.exists(os.path.join(workspace, "ok.py"))
+        assert update["phase"] == MigrationPhase.NEEDS_HUMAN
+        assert not runner.calls
+        assert not os.path.exists(os.path.join(workspace, "ok.py"))
         assert not os.path.exists(os.path.join(workspace, "bad.py"))

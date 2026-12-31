@@ -97,7 +97,7 @@ def build_error_analysis_node(analyzer: ErrorAnalyzer, *, max_retry_rounds_defau
         test_result = state.get("full_suite_result")
         tasks = state.get("tasks", [])
         editor_results = state.get("editor_results", [])
-        budget: BudgetState = state["budget"]
+        budget: BudgetState = state["budget"].model_copy()
 
         retry_round = state.get("retry_round", 0) + 1
         max_rounds = state.get("max_retry_rounds") or max_retry_rounds_default
@@ -129,12 +129,14 @@ def build_error_analysis_node(analyzer: ErrorAnalyzer, *, max_retry_rounds_defau
         prompt = _build_analysis_prompt(test_result, candidate_tasks, editor_results)
         try:
             response = await analyzer.analyze(prompt)
-        except Exception as exc:  # noqa: BLE001 — a failed analysis call must still let the run terminate cleanly
+        except Exception as exc:
+            budget.record_call(0.0)
             escalated = [t.model_copy(update={"status": TaskStatus.NEEDS_HUMAN}) for t in candidate_tasks]
             return {
                 "tasks": escalated,
                 "phase": MigrationPhase.NEEDS_HUMAN,
                 "retry_round": retry_round,
+                "budget": budget,
                 "error_log": [f"Error analysis call failed, escalating all candidates: {exc!r}"],
             }
 
@@ -149,11 +151,14 @@ def build_error_analysis_node(analyzer: ErrorAnalyzer, *, max_retry_rounds_defau
 
             new_retry_count = task.retry_count + 1
             exceeds_retry_cap = new_retry_count > task.max_retries
-            if round_cap_hit or not analysis.is_retryable or exceeds_retry_cap:
+            if round_cap_hit or analysis.requires_replan or not analysis.is_retryable or exceeds_retry_cap:
                 status = TaskStatus.NEEDS_HUMAN
             else:
                 status = TaskStatus.RETRYING
-            updated_tasks.append(task.model_copy(update={"status": status, "retry_count": new_retry_count}))
+            feedback = analysis.suggested_fix_instructions or analysis.root_cause_summary
+            updated_tasks.append(task.model_copy(update={
+                "status": status, "retry_count": new_retry_count, "retry_feedback": feedback[:2000],
+            }))
 
         any_retrying = any(t.status == TaskStatus.RETRYING for t in updated_tasks)
         next_phase = MigrationPhase.EDITING if any_retrying else MigrationPhase.NEEDS_HUMAN

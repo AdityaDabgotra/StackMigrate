@@ -26,6 +26,7 @@ def _client(api_key: str | None) -> tuple[TestClient, FakeTaskSubmitter]:
     [
         ("post", "/migrations"),
         ("get", "/migrations/run-x"),
+        ("get", "/migrations/run-x/files"),
         ("post", "/migrations/run-x/approve"),
         ("post", "/migrations/run-x/reject"),
     ],

@@ -17,7 +17,7 @@ from __future__ import annotations
 import asyncio
 
 from app.adapters.target_registry import get_target_test_adapter
-from app.graph.state import MigrationPhase, TestOutcome
+from app.graph.state import MigrationPhase, TaskStatus, TestOutcome
 from app.sandbox.interface import SandboxRunner
 from app.graph.diffs import effective_diffs, stale_paths
 from app.sandbox.workspace import UnsafeDiffPathError, apply_diffs, remove_paths
@@ -29,6 +29,12 @@ def build_sandbox_test_node(sandbox_runner: SandboxRunner):
         editor_results = state.get("editor_results", [])
         tasks = state.get("tasks", [])
         diffs = effective_diffs(editor_results, tasks)
+
+        if any(task.status != TaskStatus.SUCCEEDED for task in tasks):
+            return {
+                "phase": MigrationPhase.NEEDS_HUMAN,
+                "error_log": ["Incomplete migration. Resolve failed tasks or dependency cycles before testing."],
+            }
 
         if not diffs:
             return {

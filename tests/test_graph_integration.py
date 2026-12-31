@@ -261,6 +261,7 @@ async def test_retry_loop_recovers_after_error_analysis_marks_tasks_retryable():
 
         # 3 tasks generated twice each (initial attempt + full retry re-migration)
         assert len(code_generator.calls) == 6
+        assert all("fake fix instructions" in prompt for prompt in code_generator.calls[3:])
 
         # budget reflects everything: 3 extraction + 6 editor + 1 error-analysis call
         expected_spent = 0.03 + 6 * 0.02 + 0.03

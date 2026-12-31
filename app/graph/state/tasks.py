@@ -37,6 +37,7 @@ class MigrationTask(BaseModel):
     status: TaskStatus = TaskStatus.PENDING
     retry_count: int = 0
     max_retries: int = 3
+    retry_feedback: str | None = None
 
 
 class FileDiff(BaseModel):

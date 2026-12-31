@@ -95,6 +95,8 @@ def route_after_sandbox(state: dict) -> str:
     routes to analysis rather than treating it as a pass, since "no
     result" is never the same as "passed."
     """
+    if state.get("phase") in (MigrationPhase.FAILED, MigrationPhase.NEEDS_HUMAN):
+        return FINISH
     result = state.get("full_suite_result")
     if result is not None and result.outcome == TestOutcome.PASSED:
         return SANDBOX_PASSED

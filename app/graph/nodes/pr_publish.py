@@ -18,7 +18,7 @@ import asyncio
 from typing import Protocol
 
 from app.graph.routing import needs_human_approval
-from app.graph.state import MigrationPhase, PRDraft
+from app.graph.state import FileDiff, MigrationPhase, PRDraft
 from app.vcs.interface import PRPublisher, PublishedPR
 
 
@@ -33,8 +33,11 @@ async def publish_approved_pr(state: dict, publisher: PRPublisher) -> dict:
     """
     config = state["config"]
     draft: PRDraft = state["pr_draft"]
-    diffs = state.get("_effective_diffs_cache")
-    if diffs is None:
+    output = state.get("output_files")
+    if output is not None:
+        diffs = [FileDiff(path=path, content=body) for path, body in output.items()]
+    else:
+        # Checkpoints created before output snapshots stored only editor results.
         from app.graph.diffs import effective_diffs
 
         diffs = effective_diffs(state.get("editor_results", []), state.get("tasks", []))

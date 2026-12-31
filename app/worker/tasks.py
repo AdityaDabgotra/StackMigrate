@@ -20,6 +20,7 @@ from app.db.checkpointer import get_checkpointer
 from app.graph.build import build_graph
 from app.graph.state import BudgetState
 from app.services.repo_prep import GitRepoPreparer, RepoPreparer
+from app.services.scaffolds import SCAFFOLDS
 from app.worker.celery_app import celery_app
 
 
@@ -73,6 +74,7 @@ async def _run_migration_async(
         graph = build_graph(checkpointer=checkpointer, **graph_kwargs)
         initial_state = {
             "config": config,
+            "scaffold": {} if request.target_repo_url else SCAFFOLDS[request.target_stack],
             "budget": BudgetState(
                 max_usd=request.max_usd,
                 max_llm_calls=request.max_llm_calls,
