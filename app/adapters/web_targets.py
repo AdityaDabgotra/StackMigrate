@@ -43,7 +43,7 @@ class FlaskSynthesis(WebTarget):
     stack_key, display_name = "flask", "Flask"
     root, extension, language = "app", "py", "Python 3.12, Flask 3, absolute imports from app"
     conventions = {
-        Kind.ENDPOINT: "Export bp = Blueprint(__name__, __name__). Use full paths and Flask converters. "
+        Kind.ENDPOINT: "Export bp = Blueprint(__name__.split('.')[-1], __name__). Use full paths and Flask converters. "
                        "Read request.args and request.get_json(), preserve status codes, enforce access checks.",
         Kind.SERVICE: "Use plain functions with explicit dependencies and no global mutable state.",
         Kind.REPOSITORY: "Use parameterized sqlite3 statements with an injected connection and transactions.",

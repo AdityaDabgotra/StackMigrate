@@ -90,7 +90,7 @@ def orders():
     return {"status": "ok"}
 """),
     "flask": ("app/routes/order.py", """from flask import Blueprint
-bp = Blueprint(__name__, __name__)
+bp = Blueprint(__name__.split('.')[-1], __name__)
 @bp.get("/orders")
 def orders():
     return {"status": "ok"}
