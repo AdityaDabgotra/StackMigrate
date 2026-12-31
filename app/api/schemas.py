@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import os
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.adapters.profiles import PROFILES
 from app.adapters.registry import get_source_adapter
 from app.adapters.target_registry import get_target_synthesis_adapter, get_target_test_adapter
 
@@ -45,6 +46,13 @@ class MigrationRequest(BaseModel):
         get_target_test_adapter(key)
         get_target_synthesis_adapter(key)
         return key
+
+
+    @model_validator(mode="after")
+    def custom_target_has_tests(self):
+        if self.target_stack in PROFILES.targets and not self.target_repo_url:
+            raise ValueError("A custom target requires target_repo_url with a compatible test suite")
+        return self
 
 
 class MigrationSubmitResponse(BaseModel):

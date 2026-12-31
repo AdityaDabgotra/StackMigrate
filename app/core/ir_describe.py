@@ -8,6 +8,7 @@ of sync in how they describe the same unit.
 from __future__ import annotations
 
 from app.graph.state import (
+    BehaviorUnit,
     DataModelUnit,
     EndpointUnit,
     MiddlewareUnit,
@@ -19,6 +20,9 @@ from app.graph.state import (
 
 def describe_unit(unit: SemanticUnit) -> str:
     payload = unit.payload
+
+    if isinstance(payload, BehaviorUnit):
+        return f"[{unit.id}] Behavior contract: {payload.model_dump_json()}"
 
     if isinstance(payload, EndpointUnit):
         params = (

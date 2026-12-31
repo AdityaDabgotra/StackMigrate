@@ -97,6 +97,17 @@ class MiddlewareUnit(BaseModel):
     behavior_summary: str
 
 
+class BehaviorUnit(BaseModel):
+    """Portable behavior for components, jobs, libraries and other non-HTTP units."""
+
+    name: str
+    public_interface: str
+    behavior: str
+    state_changes: list[str] = Field(default_factory=list)
+    side_effects: list[str] = Field(default_factory=list)
+    depends_on: list[str] = Field(default_factory=list)
+
+
 class SemanticUnit(BaseModel):
     """
     A polymorphic wrapper so the IR can hold a heterogeneous, ordered list
@@ -110,7 +121,7 @@ class SemanticUnit(BaseModel):
         default_factory=list,
         description="Other SemanticUnit ids this must be migrated after (dependency ordering for the fanout)",
     )
-    payload: EndpointUnit | ServiceUnit | DataModelUnit | RepositoryUnit | MiddlewareUnit | dict
+    payload: EndpointUnit | ServiceUnit | DataModelUnit | RepositoryUnit | MiddlewareUnit | BehaviorUnit | dict
     stack_specific_hints: dict = Field(
         default_factory=dict,
         description="Escape hatch for source-stack idioms that don't generalize, e.g. "

@@ -14,7 +14,7 @@ from app.graph.state import SemanticUnit, SemanticUnitKind as Kind, TestOutcome
 _FOLDERS = {
     Kind.ENDPOINT: "routes", Kind.SERVICE: "services", Kind.REPOSITORY: "repositories",
     Kind.DATA_MODEL: "models", Kind.MIDDLEWARE: "middleware", Kind.CONFIG: "config",
-    Kind.UTILITY: "utils",
+    Kind.UTILITY: "utils", Kind.BEHAVIOR: "modules",
 }
 
 

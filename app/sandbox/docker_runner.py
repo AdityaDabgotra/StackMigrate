@@ -138,6 +138,8 @@ class DockerSandboxRunner:
     def run(
         self, *, workspace_root: str, adapter: TargetTestAdapter, task_id: str | None = None
     ) -> SandboxRunResult:
+        if adapter.manifest is None:
+            return self._test(workspace_root, adapter, task_id)
         workspace = Path(workspace_root).resolve()
         # Keep the mount within STACKMIGRATE_WORK_DIR, at the same path on
         # both sides of the Docker socket. Never reuse dependencies on retry.
@@ -197,6 +199,9 @@ class DockerSandboxRunner:
                 setup_succeeded=False,
             )
 
+        return self._test(workspace_root, adapter, task_id, directory, uid, install_output)
+
+    def _test(self, workspace_root, adapter, task_id, directory=None, uid=1000, install_output=""):
         test_kwargs = _build_container_kwargs(
             workspace_root=workspace_root,
             image=adapter.base_docker_image,
@@ -205,9 +210,10 @@ class DockerSandboxRunner:
             limits=self._limits,
         )
 
-        test_kwargs["volumes"][directory] = {"bind": "/deps", "mode": "ro"}
-        test_kwargs["user"] = f"{uid}:{uid}"
-        test_kwargs["environment"].update({"PYTHONPATH": "/deps/site", "NODE_PATH": "/deps/node_modules"})
+        if directory is not None:
+            test_kwargs["volumes"][directory] = {"bind": "/deps", "mode": "ro"}
+            test_kwargs["user"] = f"{uid}:{uid}"
+            test_kwargs["environment"].update({"PYTHONPATH": "/deps/site", "NODE_PATH": "/deps/node_modules"})
 
         try:
             test_output, test_exit, test_duration = self._run_container(

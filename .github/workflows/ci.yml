@@ -30,7 +30,7 @@ jobs:
       - name: Lint
         run: ruff check app tests
       - name: Tests
-        # No API keys, Docker daemon or Postgres needed: every external collaborator is faked.
+        # Python 3.12 exercises Docker with deterministic fixtures. Neither job needs API keys.
         # tests/test_repo_prep.py does make a real (tiny) git clone over the network.
         run: pytest tests -q
         env:
