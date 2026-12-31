@@ -74,6 +74,8 @@ class MigrationRunConfig(TypedDict):
 class GraphState(TypedDict, total=False):
     # ---- run config (set once) ----
     config: MigrationRunConfig
+    scaffold: dict[str, str]  # snapshot the exact templates used at run start
+    output_files: dict[str, str]  # frozen on aggregation, shared by review and publication
 
     # ---- phase tracking ----
     phase: MigrationPhase

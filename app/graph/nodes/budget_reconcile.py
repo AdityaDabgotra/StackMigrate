@@ -18,7 +18,7 @@ def build_budget_reconcile_node():
     async def budget_reconcile_node(state: dict) -> dict:
         deltas: list[float] = state.get("budget_deltas", [])
         consumed: int = state.get("budget_deltas_consumed", 0)
-        budget: BudgetState = state["budget"]
+        budget: BudgetState = state["budget"].model_copy()
 
         for cost in deltas[consumed:]:
             budget.record_call(cost_usd=cost)

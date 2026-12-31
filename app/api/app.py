@@ -192,6 +192,16 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"No migration run found with id '{run_id}'")
         return _state_to_status_response(run_id, snapshot.values, awaiting_approval=_is_awaiting_approval(snapshot))
 
+    @app.get("/migrations/{run_id}/files", dependencies=auth)
+    async def migration_files(run_id: str, request: Request) -> dict[str, str]:
+        snapshot = await request.app.state.graph.aget_state({"configurable": {"thread_id": run_id}})
+        if not snapshot.values:
+            raise HTTPException(status_code=404, detail="Migration not found")
+        output = snapshot.values.get("output_files")
+        if not output:
+            raise HTTPException(status_code=409, detail="No tested file snapshot available")
+        return output
+
     async def _decide(run_id: str, request: Request, *, approved: bool, feedback: str | None) -> ApproveResponse:
         graph = request.app.state.graph
         thread_config = {"configurable": {"thread_id": run_id}}

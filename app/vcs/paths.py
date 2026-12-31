@@ -22,7 +22,7 @@ def publishable_path_problem(path: str) -> str | None:
     """Returns a human-readable reason the path is refused, or None if it's fine."""
     if not path or path.startswith("/") or "\\" in path:
         return "empty, absolute, or contains a backslash"
-    if not _SAFE_CHARS.match(path):
+    if not path.isascii() or not _SAFE_CHARS.fullmatch(path):
         return "contains characters outside [A-Za-z0-9_./-]"
     segments = path.split("/")
     if any(seg in ("", ".", "..") for seg in segments):

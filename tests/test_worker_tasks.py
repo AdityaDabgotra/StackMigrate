@@ -131,3 +131,7 @@ async def test_run_migration_async_state_is_pollable_via_the_same_checkpointer()
 
         assert snapshot.values["phase"] == MigrationPhase.DONE
         assert len(snapshot.values["tasks"]) == 3
+        output = snapshot.values["output_files"]
+        assert "app/routers/order.py" in output
+        assert "app/main.py" in output and "requirements.txt" in output
+        assert "app/main.py" in snapshot.values["pr_draft"].body

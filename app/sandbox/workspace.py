@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 
 from app.graph.state import FileDiff
+from app.vcs.paths import publishable_path_problem
 
 
 class UnsafeDiffPathError(ValueError):
@@ -23,18 +24,14 @@ class UnsafeDiffPathError(ValueError):
 
 
 def _resolve_safe_path(workspace_root: str, relative_path: str) -> str:
-    if os.path.isabs(relative_path):
-        raise UnsafeDiffPathError(f"Diff path must be relative, got absolute path: {relative_path!r}")
-
-    workspace_root_real = os.path.realpath(workspace_root)
-    candidate = os.path.realpath(os.path.join(workspace_root_real, relative_path))
-
-    # realpath resolves ".." components, so this catches both
-    # "../outside.txt" and symlink-based escapes in one check.
-    if candidate != workspace_root_real and not candidate.startswith(workspace_root_real + os.sep):
-        raise UnsafeDiffPathError(
-            f"Diff path {relative_path!r} resolves outside the workspace root ({workspace_root})"
-        )
+    problem = publishable_path_problem(relative_path)
+    if problem:
+        raise UnsafeDiffPathError(f"Rejected {relative_path!r}: {problem}")
+    candidate = os.path.realpath(workspace_root)
+    for component in relative_path.split("/"):
+        candidate = os.path.join(candidate, component)
+        if os.path.islink(candidate):
+            raise UnsafeDiffPathError(f"Refusing to follow a symlink in {relative_path!r}")
     return candidate
 
 

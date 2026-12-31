@@ -133,7 +133,7 @@ def build_graph(
     graph.add_conditional_edges(
         "sandbox_test",
         route_after_sandbox,
-        {SANDBOX_PASSED: "aggregate", SANDBOX_NEEDS_ANALYSIS: "error_analysis"},
+        {SANDBOX_PASSED: "aggregate", SANDBOX_NEEDS_ANALYSIS: "error_analysis", FINISH: END},
     )
 
     # The retry loop: error_analysis marks retryable tasks RETRYING, then

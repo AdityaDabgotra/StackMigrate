@@ -53,6 +53,11 @@ def _build_pr_draft(
             suffix = f" — {purpose}" if purpose else ""
             lines.append(f"- `{diff.path}`{suffix}")
 
+    generated = {diff.path for result in results for diff in result.diffs}
+    for diff in diffs:
+        if diff.path not in generated:
+            lines.append(f"- `{diff.path}` — fresh project scaffold")
+
     if comprehension and comprehension.unresolved_ambiguities:
         lines += ["", "## Flagged for review", "The migration analysis noted the following — please check these:"]
         for note in comprehension.unresolved_ambiguities[:15]:  # bounded: this is a PR body, not a full log
@@ -86,6 +91,11 @@ def build_aggregate_node():
                 "error_log": ["Aggregation found zero effective diffs despite a passing sandbox run — nothing to ship."],
             }
 
+        scaffold = state.get("scaffold", {})
+        if any(d.path in scaffold for d in diffs):
+            return {"phase": MigrationPhase.FAILED, "error_log": ["Generated files overlap the target scaffold."]}
+        diffs.extend(FileDiff(path=path, content=body) for path, body in scaffold.items())
+
         problems = [(d.path, publishable_path_problem(d.path)) for d in diffs]
         problems = [(p, reason) for p, reason in problems if reason]
         if problems:
@@ -97,6 +107,7 @@ def build_aggregate_node():
         draft = _build_pr_draft(config=config, diffs=diffs, results=results, tasks=tasks, comprehension=comprehension)
 
         return {
+            "output_files": {diff.path: diff.content for diff in diffs},
             "aggregated_diff_paths": [d.path for d in diffs],
             "pr_draft": draft,
             "phase": MigrationPhase.AGGREGATING,
