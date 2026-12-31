@@ -405,7 +405,7 @@ Copy `.env.example` to `.env`.
 | `GITHUB_TOKEN` | to publish PRs | – | Used by the GitHub publisher |
 | `MIGRATION_DB_URL` | local dev | `postgresql://…@localhost:5432/stackmigrate` | LangGraph checkpoint store |
 | `REDIS_URL` | local dev | `redis://localhost:6379/0` | Celery broker and backend |
-| `STACKMIGRATE_WORK_DIR` | – | `/tmp/stackmigrate-runs` | Where run checkouts live. With compose it must be the **same absolute path on the host and in the worker** |
+| `STACKMIGRATE_WORK_DIR` | – | Private temporary directory | Where run checkouts live. With compose it must be the **same absolute path on the host and in the worker** |
 | `DEFAULT_MAX_USD_PER_RUN` | – | `5.00` | Cost ceiling |
 | `DEFAULT_MAX_LLM_CALLS_PER_RUN` | – | `500` | Call-count ceiling |
 | `DEFAULT_MAX_WALL_CLOCK_SECONDS` | – | `3600` | Wall-clock ceiling |
@@ -464,6 +464,7 @@ The suite uses fakes for the model, GitHub publisher and Postgres. Repo preparat
 
 | What | Where |
 |---|---|
+| Security checks | CI runs Bandit for medium and high severity findings and pip-audit for the resolved production requirements. |
 | Target layouts, manifest filtering and container HTTP checks | `test_web_targets.py` |
 | Every node in isolation | `test_*_node.py` |
 | The **real compiled graph** end-to-end (real `Send()`, reducers, conditional edges) | `test_graph_integration.py` |

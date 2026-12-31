@@ -41,6 +41,9 @@ from app.graph.state import TestOutcome, TestResult
 from app.sandbox.interface import SandboxRunResult
 from app.sandbox.manifests import stage_manifest
 
+# Docker mount destination inside each isolated container. No host temp
+# path is opened or shared here. Each invocation gets its own fresh tmpfs.
+_CONTAINER_SCRATCH = "/tmp"  # nosec B108
 _MAX_CAPTURED_OUTPUT_CHARS = 20_000  # truncate before it ever reaches an LLM prompt or gets stored
 
 
@@ -86,11 +89,11 @@ def _build_container_kwargs(
         "nano_cpus": limits.nano_cpus,
         "pids_limit": limits.pids_limit,
         "user": "1000:1000",
-        "environment": {"HOME": "/tmp", "PYTHONDONTWRITEBYTECODE": "1"},
+        "environment": {"HOME": _CONTAINER_SCRATCH, "PYTHONDONTWRITEBYTECODE": "1"},
         "cap_drop": ["ALL"],
         "security_opt": ["no-new-privileges"],
         "read_only": True,
-        "tmpfs": {"/tmp": "rw,size=256m"},
+        "tmpfs": {_CONTAINER_SCRATCH: "rw,nosuid,nodev,size=256m"},
         "detach": True,
         "stdout": True,
         "stderr": True,

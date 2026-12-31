@@ -19,6 +19,16 @@ import pytest
 
 from app.services.repo_prep import GitRepoPreparer
 
+def test_default_work_directory_is_private_and_unique(monkeypatch, tmp_path):
+    monkeypatch.delenv("STACKMIGRATE_WORK_DIR", raising=False)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    first = GitRepoPreparer()._base_dir
+    second = GitRepoPreparer()._base_dir
+    assert first != second
+    if os.name == "posix":
+        assert os.stat(first).st_mode & 0o077 == 0
+
+
 REAL_TEST_REPO = "https://github.com/octocat/Hello-World.git"
 
 
