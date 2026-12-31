@@ -238,9 +238,9 @@ def build_comprehension_node(extractor: Extractor):
         if budget.is_exhausted():
             next_phase = MigrationPhase.ABORTED_BUDGET
         elif not result.units or node_errors:
-            next_phase = MigrationPhase.FAILED
+            next_phase = MigrationPhase.NEEDS_HUMAN
             if not result.units:
-                node_errors.append("No units extracted. Check the source stack and scope.")
+                node_errors.append("Migration could not run. No units extracted. Check the source stack and scope.")
         else:
             next_phase = MigrationPhase.SYNTHESIS_PLANNING
 

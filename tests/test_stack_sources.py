@@ -79,6 +79,6 @@ async def test_empty_scope_stops_before_testing(tmp_path):
     graph = build_graph(extractor=FakeExtractor(), sandbox_runner=sandbox)
     config = dict(_base_config(str(tmp_path), "unused"), source_stack="express")
     result = await graph.ainvoke({"config": config, "budget": BudgetState(max_usd=5)})
-    assert result["phase"] == MigrationPhase.FAILED
+    assert result["phase"] == MigrationPhase.NEEDS_HUMAN
     assert result["budget"].llm_calls_made == 0
     assert not sandbox.calls

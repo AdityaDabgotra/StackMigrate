@@ -103,7 +103,7 @@ def route_after_sandbox(state: dict) -> str:
 
 def route_after_comprehension(state: dict) -> str:
     """A budget abort inside comprehension must end the run, not fall through to synthesis/sandbox."""
-    if state.get("phase") == MigrationPhase.FAILED:
+    if state.get("phase") in (MigrationPhase.FAILED, MigrationPhase.NEEDS_HUMAN):
         return FINISH
     return BUDGET_EXHAUSTED if state.get("phase") == MigrationPhase.ABORTED_BUDGET else CONTINUE
 
