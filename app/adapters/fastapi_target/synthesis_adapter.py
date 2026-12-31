@@ -29,7 +29,7 @@ _KIND_TO_DIR = {
 
 _CONVENTION_NOTES = {
     SemanticUnitKind.ENDPOINT: """\
-- Define an `APIRouter` (or add to the module's existing one) with a sensible `prefix`.
+- Export `router = APIRouter()` with full request paths. Import dependencies via absolute app imports.
 - Handlers are `async def`, take request data via Pydantic models (body) or typed
   function parameters (path/query params), and return a Pydantic response model or
   a plain serializable type.

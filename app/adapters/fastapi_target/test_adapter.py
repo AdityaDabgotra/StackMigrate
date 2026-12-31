@@ -31,10 +31,10 @@ class FastAPITargetAdapter(TargetTestAdapter):
     base_docker_image = "python:3.12-slim"
 
     def install_command(self) -> list[str]:
-        return ["pip", "install", "--no-cache-dir", "-r", "requirements.txt"]
+        return ["python", "-I", "-m", "pip", "install", "--only-binary=:all:", "--target=/deps/site", "--no-cache-dir", "-r", "requirements.txt"]
 
     def test_command(self) -> list[str]:
-        return ["pytest", "-q", "--tb=short"]
+        return ["python", "-m", "pytest", "-p", "no:cacheprovider", "-q", "--tb=short"]
 
     def parse_test_output(self, stdout: str, exit_code: int) -> tuple[TestOutcome, list[str]]:
         failing = _FAILED_LINE_RE.findall(stdout)

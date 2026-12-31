@@ -6,13 +6,18 @@ from app.adapters.fastapi_target.synthesis_adapter import FastAPITargetSynthesis
 from app.adapters.fastapi_target.test_adapter import FastAPITargetAdapter
 from app.adapters.target_synthesis_base import TargetSynthesisAdapter
 from app.adapters.target_test_base import TargetTestAdapter
+from app.adapters.web_targets import ExpressSynthesis, ExpressTests, FlaskSynthesis, FlaskTests
 
 TARGET_TEST_ADAPTERS: dict[str, TargetTestAdapter] = {
     "fastapi": FastAPITargetAdapter(),
+    "flask": FlaskTests(),
+    "express": ExpressTests(),
 }
 
 TARGET_SYNTHESIS_ADAPTERS: dict[str, TargetSynthesisAdapter] = {
     "fastapi": FastAPITargetSynthesisAdapter(),
+    "flask": FlaskSynthesis(),
+    "express": ExpressSynthesis(),
 }
 
 

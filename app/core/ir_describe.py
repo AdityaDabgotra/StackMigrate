@@ -30,6 +30,7 @@ def describe_unit(unit: SemanticUnit) -> str:
             f"    Parameters: {params}\n"
             f"    Request body: {payload.request_body_model or 'none'}; "
             f"Response: {payload.response_model or 'none'}\n"
+            f"    Services: {', '.join(payload.calls_services) or 'none'}\n"
             f"    Auth: {payload.auth_requirement or 'none'}\n"
             f"    Logic: {payload.business_logic_summary}"
         )

@@ -66,7 +66,7 @@ def test_container_filesystem_is_read_only_except_tmpfs_and_workspace():
         assert "/tmp" in kwargs["tmpfs"]
 
 
-def test_workspace_is_bind_mounted_readwrite_at_correct_path():
+def test_workspace_is_bind_mounted_readonly_at_correct_path():
     with tempfile.TemporaryDirectory() as tmp:
         kwargs = _build_container_kwargs(
             workspace_root=tmp,
@@ -76,7 +76,7 @@ def test_workspace_is_bind_mounted_readwrite_at_correct_path():
             limits=SandboxLimits(),
         )
         real_tmp = os.path.realpath(tmp)
-        assert kwargs["volumes"][real_tmp] == {"bind": "/workspace", "mode": "rw"}
+        assert kwargs["volumes"][real_tmp] == {"bind": "/workspace", "mode": "ro"}
         assert kwargs["working_dir"] == "/workspace"
 
 

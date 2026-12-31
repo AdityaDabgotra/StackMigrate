@@ -60,13 +60,20 @@ def run_synthesis(
             }
         )
         names = [getattr(u.payload, "name", u.id) for u in units]
+        dependencies = sorted({
+            unit_to_path[dep] for unit in units for dep in unit.depends_on_unit_ids
+            if dep in unit_to_path and unit_to_path[dep] != path
+        })
+        instructions = _build_instructions(units, adapter)
+        if dependencies:
+            instructions += "\nUse these dependency modules: " + ", ".join(dependencies)
         tasks.append(
             MigrationTask(
                 id=task_id,
                 source_unit_ids=[u.id for u in units],
                 target_files=[TargetFileSpec(path=path, purpose=f"{units[0].kind.value}: {', '.join(names)}")],
                 depends_on_task_ids=depends_on_task_ids,
-                synthesis_instructions=_build_instructions(units, adapter),
+                synthesis_instructions=instructions,
             )
         )
 
